@@ -27,22 +27,23 @@ Signed-in users pick game winners and wager coins. Picks lock at tip-off and gra
   - Upcoming: two team pick buttons, wager stepper, 🔒 Lock toggle. After picking: "You: BOS · 50🪙".
   - Live: pick shown as locked.
   - Final: ✅ +100 or ❌ −50.
-- **Pick'em dialog** (from header), 3 tabs:
-  - My picks: history + current streak.
-  - Weekly: top 50 by coins won this week (resets Monday 12am ET). Your rank pinned at bottom.
-  - Season: top 50 by coins won this NBA season. Your rank pinned.
+- **Pick'em dialog** (from header): My picks tab (history + current streak) plus leaderboard tabs. Each board shows top 50, your rank pinned at bottom.
+  - Weekly: resets Monday 12am ET.
+  - Monthly: resets 1st of month 12am ET.
+  - Regular season: regular-season games only.
+  - Playoffs: playoff games only (shown once playoffs start; includes play-in? see open questions).
   - Leaderboards show **nickname only** (no avatars, no real names).
 - Signed-out users see everything; tapping a pick button prompts sign-in.
 
 ## Data (Supabase)
 ### Tables
 - `profiles` — id (auth user), nickname (unique), coins, streak, last_daily_claim
-- `games` — espn_id, start_time, home, away, status (pre/in/post/cancelled), winner. Written only by the sync job.
+- `games` — espn_id, start_time, home, away, status (pre/in/post/cancelled), winner, season_year, season_type (2 = regular, 3 = playoffs, from ESPN). Written only by the sync job.
 - `picks` — user_id, game_id, team, wager, is_lock, result (pending/won/lost/refunded), payout. Unique (user_id, game_id).
-- `coin_ledger` — user_id, amount, reason (signup/daily/wager/payout/refund), pick_id, created_at. Audit trail; leaderboards are computed from it.
-- `seasons` — name, start_date, end_date (e.g. 2026-27: Oct–Jun). Season board sums winnings in the active range.
+- `coin_ledger` — user_id, amount, reason (signup/daily/wager/payout/refund), pick_id, created_at. Audit trail only.
+- No seasons table: regular season / playoff boards filter by `games.season_year` + `season_type` from ESPN.
 
-"Coins won" for leaderboards = net (payouts + refunds − wagers) within the period. Daily/signup coins don't count.
+"Coins won" for leaderboards = net from graded picks (payout − wager, or −wager on a loss), by game start time. Refunds, daily and signup coins don't count.
 
 ### Security
 - RLS: users read own profile/picks; leaderboard views expose nickname + totals only. **No direct writes to coins, picks or games from the client.**
@@ -79,6 +80,9 @@ Signed-in users pick game winners and wager coins. Picks lock at tip-off and gra
 - Nickname taken → inline error, try another.
 - Daily claim twice → function is idempotent per ET day.
 
+## Decisions
+- Regular season board = regular-season games only. Playoffs get their own board.
+- Monthly is a leaderboard tab now; Phase 4 ranks can build on it.
+
 ## Open questions
-- Season boundaries: NBA regular season + playoffs, or regular season only?
-- Phase 4 "seasons/ranks" was monthly — rename to avoid clashing with the NBA-season leaderboard?
+- Play-in games: count toward playoffs board or neither?

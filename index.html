@@ -48,6 +48,9 @@
                 <button id="install-btn" class="text-btn install-btn" type="button" hidden>
                     <i class="fa-solid fa-download" aria-hidden="true"></i> Install
                 </button>
+                <button id="pickem-btn" class="text-btn pickem-btn" type="button" hidden>
+                    <i class="fa-solid fa-trophy" aria-hidden="true"></i> <span id="pickem-btn-label">Pick'em</span>
+                </button>
                 <button id="today-btn" class="text-btn">Today</button>
                 <button id="refresh-btn" class="icon-btn" aria-label="Refresh scores">
                     <i class="fa-solid fa-rotate-right"></i>
@@ -101,6 +104,7 @@
                 </div>
             </div>
             <div class="leaders"></div>
+            <div class="pick-panel" hidden></div>
             <button class="card-open" type="button">Box score</button>
         </article>
     </template>
@@ -122,6 +126,39 @@
         <div id="player-body"></div>
     </dialog>
 
+    <dialog id="pickem-dialog" class="game-dialog pickem-dialog" aria-labelledby="pickem-title">
+        <div class="dialog-head">
+            <h2 id="pickem-title">Pick'em</h2>
+            <button class="icon-btn dialog-close" type="button" aria-label="Close Pick'em">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <div class="dialog-body">
+            <div id="pickem-account" class="pickem-account"></div>
+            <div id="pickem-tabs" class="pickem-tabs" role="tablist"></div>
+            <div id="pickem-body" class="pickem-body" role="tabpanel"></div>
+        </div>
+    </dialog>
+
+    <dialog id="nickname-dialog" class="game-dialog nickname-dialog" aria-labelledby="nickname-title">
+        <div class="dialog-head">
+            <h2 id="nickname-title">Pick a nickname</h2>
+            <button class="icon-btn dialog-close" type="button" aria-label="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+        <form id="nickname-form" class="dialog-body nickname-form">
+            <p>Shown on the leaderboard instead of your name.</p>
+            <input id="nickname-input" type="text" required minlength="3" maxlength="16"
+                pattern="[A-Za-z0-9_]{3,16}" autocomplete="off" placeholder="e.g. BucketGetter_23"
+                aria-describedby="nickname-error">
+            <p id="nickname-error" class="nickname-error" role="alert"></p>
+            <button type="submit" class="text-btn">Save</button>
+        </form>
+    </dialog>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+    <script src="pickem.js"></script>
     <script src="app.js"></script>
 </body>
 

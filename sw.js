@@ -1,6 +1,6 @@
 // Service worker: makes the site installable and lets it open offline.
 // Bump VERSION when shell files change so old caches are cleared.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const SHELL_CACHE = `shell-${VERSION}`;
 const ASSET_CACHE = `assets-${VERSION}`;
 const ASSET_LIMIT = 200; // logos, headshots, fonts
@@ -10,6 +10,7 @@ const SHELL = [
     'index.html',
     'style.css',
     'app.js',
+    'pickem.js',
     'manifest.webmanifest',
     'icons/icon-192.png',
     'icons/icon-512.png',
@@ -18,9 +19,9 @@ const SHELL = [
 ];
 
 // Live data: never cached, the app shows its own error/sample state offline
-const LIVE_HOSTS = ['workers.dev', 'espn.com'];
+const LIVE_HOSTS = ['workers.dev', 'espn.com', 'supabase.co'];
 // Static third-party files worth keeping
-const ASSET_HOSTS = ['a.espncdn.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com'];
+const ASSET_HOSTS = ['a.espncdn.com', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net'];
 
 self.addEventListener('install', (event) => {
     event.waitUntil(caches.open(SHELL_CACHE).then(cache => cache.addAll(SHELL)));

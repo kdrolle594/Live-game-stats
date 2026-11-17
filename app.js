@@ -110,6 +110,7 @@ class NBAApp {
             playerBody: document.getElementById('player-body')
         };
 
+        this.pickem = typeof Pickem === 'function' ? new Pickem(this) : null;
         this.init();
     }
 
@@ -427,6 +428,7 @@ class NBAApp {
         const order = { in: 0, pre: 1, post: 2 };
         const sorted = [...this.games].sort((a, b) => order[a.state] - order[b.state]);
         sorted.forEach(game => this.dom.grid.appendChild(this.renderCard(game)));
+        this.pickem?.afterRender();
 
         // Keep an open box score in sync with refreshed data
         if (this.openGameId && this.dom.dialog?.open) this.renderDialog(this.openGameId);
@@ -477,6 +479,7 @@ class NBAApp {
         this.renderTeam(card, 'home', game.home, game);
         this.renderTeam(card, 'away', game.away, game);
         this.renderLeaders(card.querySelector('.leaders'), game);
+        this.pickem?.renderPanel(card.querySelector('.pick-panel'), game);
 
         const open = card.querySelector('.card-open');
         if (game.state === 'pre') {
