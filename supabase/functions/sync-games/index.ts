@@ -1,14 +1,25 @@
 // Pulls the ESPN scoreboard for yesterday, today and tomorrow (ET),
 // saves games and grades finished ones. Called every 5 min by pg_cron.
-import { createClient } from 'npm:@supabase/supabase-js@2.45.4';
+import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
 
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
+// ESPN refuses some server requests; the app's Cloudflare Worker proxy is the fallback
+const PROXY = 'https://winter-sky-692e.kdrolle594.workers.dev/?url=';
+const HEADERS = { 'User-Agent': 'Mozilla/5.0 (compatible; NBALiveHub/1.0)', 'Accept': 'application/json' };
 const CANCELLED = new Set(['STATUS_POSTPONED', 'STATUS_CANCELED', 'STATUS_FORFEIT']);
 
 // YYYYMMDD in US Eastern time, offset by `days`
 function etDate(days: number): string {
     const d = new Date(Date.now() + days * 86_400_000);
     return d.toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).replaceAll('-', '');
+}
+
+async function fetchScoreboard(date: string) {
+    const url = `${ESPN}?dates=${date}`;
+    let res = await fetch(url, { headers: HEADERS });
+    if (!res.ok) res = await fetch(PROXY + encodeURIComponent(url), { headers: HEADERS });
+    if (!res.ok) throw new Error(`ESPN ${res.status}`);
+    return res.json();
 }
 
 // deno-lint-ignore no-explicit-any
@@ -38,26 +49,29 @@ function toRow(event: any) {
 }
 
 Deno.serve(async (req) => {
-    const secret = Deno.env.get('CRON_SECRET');
-    if (!secret || req.headers.get('x-cron-secret') !== secret) {
-        return new Response('Forbidden', { status: 403 });
-    }
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
+        auth: { persistSession: false }
+    });
+
+    // Only the pg_cron job knows this secret (it lives in Vault)
+    const { data: ok } = await db.rpc('pickem_check_cron', { p_secret: req.headers.get('x-cron-secret') ?? '' });
+    if (ok !== true) return new Response('Forbidden', { status: 403 });
 
     const rows = [];
     for (const day of [-1, 0, 1]) {
-        const res = await fetch(`${ESPN}?dates=${etDate(day)}`);
-        if (!res.ok) return new Response(`ESPN ${res.status}`, { status: 502 });
-        const data = await res.json();
+        let data;
+        try {
+            data = await fetchScoreboard(etDate(day));
+        } catch (e) {
+            return new Response(String(e), { status: 502 });
+        }
         for (const ev of data.events ?? []) {
             const row = toRow(ev);
             if (row?.season_year && row?.season_type) rows.push(row);
         }
     }
 
-    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-        auth: { persistSession: false }
-    });
-    const { data, error } = await db.rpc('sync_games', { p_games: rows });
+    const { data, error } = await db.rpc('pickem_sync_games', { p_games: rows });
     if (error) {
         console.error(error);
         return new Response(error.message, { status: 500 });

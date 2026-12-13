@@ -1,8 +1,8 @@
 // Pick'em: Google sign-in, coin wagers on game winners, leaderboards.
 // Data and all coin math live in Supabase (see supabase/migrations). Leave the
 // config empty and the feature stays hidden.
-const SUPABASE_URL = '';
-const SUPABASE_KEY = ''; // publishable (anon) key, safe in the browser
+const SUPABASE_URL = 'https://ynycodarqokklyncgzxh.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_2NNqadEBVv2nRxHZiYbIIA_bkEz5vEQ'; // publishable (anon) key, safe in the browser
 
 const WAGER_MIN = 10;
 const WAGER_MAX = 200;
@@ -92,8 +92,8 @@ class Pickem {
         this.drafts.clear();
         this.profile = null;
         if (this.user) {
+            await this.claimDaily(); // also creates the profile on first sign-in
             await this.loadProfile();
-            await this.claimDaily();
             if (!this.profile?.nickname) this.askNickname();
             await this.loadPicks();
         }
@@ -118,18 +118,17 @@ class Pickem {
     // ------------------------------------------------------------ data
 
     async loadProfile() {
-        const { data, error } = await this.db.from('profiles')
+        const { data, error } = await this.db.from('pickem_profiles')
             .select('nickname, coins, streak').eq('id', this.user.id).maybeSingle();
         if (error) return this.fail(error);
         this.profile = data;
     }
 
     async claimDaily() {
-        const { data, error } = await this.db.rpc('claim_daily');
+        const { data, error } = await this.db.rpc('pickem_claim_daily');
         if (error) return this.fail(error);
         const row = data?.[0];
         if (!row) return;
-        if (this.profile) this.profile.coins = row.balance;
         if (row.claimed) this.app.showToast('Daily bonus: +100 🪙', 'info');
     }
 
@@ -137,7 +136,7 @@ class Pickem {
     async loadPicks() {
         const ids = this.app.games.map(g => g.id).filter(id => !this.isMock(id));
         if (!this.user || !ids.length) return;
-        const { data, error } = await this.db.from('picks').select('*').in('game_id', ids);
+        const { data, error } = await this.db.from('pickem_picks').select('*').in('game_id', ids);
         if (error) return this.fail(error);
         for (const id of ids) this.picks.delete(id);
         for (const p of data) this.picks.set(p.game_id, p);
@@ -157,7 +156,7 @@ class Pickem {
 
         this.saving.add(game.id);
         this.refreshPanels(game.id);
-        const { data, error } = await this.db.rpc('place_pick', {
+        const { data, error } = await this.db.rpc('pickem_place_pick', {
             p_game_id: game.id, p_team_id: draft.team, p_wager: draft.wager, p_lock: draft.lock
         });
         this.saving.delete(game.id);
@@ -177,7 +176,7 @@ class Pickem {
 
     async saveNickname() {
         const name = this.dom.nickInput.value.trim();
-        const { error } = await this.db.rpc('set_nickname', { p_nickname: name });
+        const { error } = await this.db.rpc('pickem_set_nickname', { p_nickname: name });
         if (error) {
             this.dom.nickError.textContent = error.message;
             return;
@@ -375,14 +374,14 @@ class Pickem {
     }
 
     async historyHtml() {
-        const { data, error } = await this.db.from('picks')
-            .select('team_id, wager, is_lock, result, payout, games(home_id, home_abbr, away_abbr, start_time)')
+        const { data, error } = await this.db.from('pickem_picks')
+            .select('team_id, wager, is_lock, result, payout, pickem_games(home_id, home_abbr, away_abbr, start_time)')
             .order('created_at', { ascending: false }).limit(50);
         if (error) return `<p class="pick-note">${this.app.escape(error.message)}</p>`;
         if (!data.length) return `<p class="pick-note">No picks yet. Pick a game from the list.</p>`;
 
         const rows = data.map(p => {
-            const g = p.games;
+            const g = p.pickem_games;
             const team = p.team_id === g.home_id ? g.home_abbr : g.away_abbr;
             const date = new Date(g.start_time).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
             const res = { won: `+${p.payout}`, lost: `−${p.wager}`, refunded: '0', pending: '…' }[p.result];
@@ -398,7 +397,7 @@ class Pickem {
     }
 
     async boardHtml(period) {
-        const { data, error } = await this.db.rpc('get_leaderboard', { p_period: period });
+        const { data, error } = await this.db.rpc('pickem_leaderboard', { p_period: period });
         if (error) return `<p class="pick-note">${this.app.escape(error.message)}</p>`;
         if (!data.length) return `<p class="pick-note">No graded picks yet for this board.</p>`;
 

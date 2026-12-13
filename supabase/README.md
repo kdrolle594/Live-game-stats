@@ -1,16 +1,17 @@
-# Pick'em backend setup
+# Pick'em backend
 
-1. **Project:** create a Supabase project (e.g. `nba-live-hub`).
-2. **Database:** run `migrations/20261117000001_pickem_core.sql` (SQL editor, or `supabase db push`).
-3. **Google sign-in**
-   - Google Cloud Console → APIs & Services → Credentials → OAuth client (Web).
-     Authorized redirect URI: `https://<project-ref>.supabase.co/auth/v1/callback`
-   - Supabase → Authentication → Providers → Google: paste client ID + secret.
-   - Supabase → Authentication → URL Configuration: add the site URL(s) the app is served from.
-4. **Sync function**
-   - Deploy `functions/sync-games` with JWT verification **off** (it checks `x-cron-secret` instead).
-   - Set the function secret `CRON_SECRET` to a long random string.
-5. **Cron:** add Vault secrets `project_url` and `cron_secret` (same value as above), then run
-   `migrations/20261117000002_pickem_cron.sql`.
-6. **Front end:** put the project URL and publishable key in `SUPABASE_URL` / `SUPABASE_KEY` at the top of `pickem.js`.
-   Empty values keep Pick'em hidden.
+Lives in the **Price-Book** Supabase project (free plan limit). Everything is prefixed `pickem_`
+so it never touches Price-Book's tables. No trigger on `auth.users`: a pick'em profile is created
+the first time a signed-in user opens the app.
+
+## Already done
+- `migrations/20261117000001_pickem_core.sql` applied
+- `migrations/20261117000002_pickem_cron.sql` applied: sync every 5 min, secret generated in Vault
+- `functions/sync-games` deployed (JWT check off; it checks the Vault secret instead)
+- `pickem.js` has the project URL + publishable key
+
+## Still to do (dashboard)
+1. Google Cloud Console → APIs & Services → Credentials → OAuth client (Web).
+   Authorized redirect URI: `https://ynycodarqokklyncgzxh.supabase.co/auth/v1/callback`
+2. Supabase → Authentication → Providers → Google: paste client ID + secret, enable.
+3. Supabase → Authentication → URL Configuration → Redirect URLs: add the URL(s) the NBA app is served from.
